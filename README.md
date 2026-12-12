@@ -1,9 +1,5 @@
 <p align="center">
-  <img src="assets/shot01-banner.webp" width="100%" alt="魚魚棟 / ilynthn: the name slams in on a white frame, flips to paper on a red frame, hue-cycles, turns crimson, and Chomusuke hops in beside it">
-</p>
-
-<p align="center">
-  <sub>做 <a href="https://github.com/ilynthn/MeguLit">MeguLit</a>，在 Galgame 原文里学日语；也剪 AMV / GMV。<br>Building MeguLit, a reader for Japanese visual novels. Also cutting AMVs and GMVs.</sub>
+  <img src="assets/shot01-banner.webp" width="100%" alt="ILYNTHN in 3D chrome swings in to face the camera and a light sweeps across it; then the AMV endless everything plays">
 </p>
 
 <p align="center">
@@ -16,15 +12,19 @@
 
 <p align="center">
   <a href="https://github.com/ilynthn/MeguLit"><img src="assets/shot03-megulit.webp" width="100%" alt="MeguLit: a word in a galgame text box is clicked, and its reading, meaning and an Anki button appear beside the original line"></a>
-  <br>
-  <sub><a href="https://github.com/ilynthn/MeguLit/releases/latest">下载 download</a> ／ <a href="https://megulit.com">官网 megulit.com</a> ／ <a href="https://github.com/ilynthn/MeguLit">源码 source</a></sub>
+</p>
+
+<p align="center">
+  <a href="https://github.com/ilynthn/MeguLit/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ilynthn/ilynthn/output/chip-download-dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/ilynthn/ilynthn/output/chip-download-light.svg"><img src="https://raw.githubusercontent.com/ilynthn/ilynthn/output/chip-download-dark.svg" width="180" alt="download MeguLit"></picture></a>
+  <a href="https://megulit.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ilynthn/ilynthn/output/chip-site-dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/ilynthn/ilynthn/output/chip-site-light.svg"><img src="https://raw.githubusercontent.com/ilynthn/ilynthn/output/chip-site-dark.svg" width="180" alt="megulit.com"></picture></a>
+  <a href="https://github.com/ilynthn/MeguLit"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ilynthn/ilynthn/output/chip-source-dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/ilynthn/ilynthn/output/chip-source-light.svg"><img src="https://raw.githubusercontent.com/ilynthn/ilynthn/output/chip-source-dark.svg" width="180" alt="MeguLit source"></picture></a>
 </p>
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ilynthn/ilynthn/output/credits-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/ilynthn/ilynthn/output/credits-light.svg">
-    <img src="https://raw.githubusercontent.com/ilynthn/ilynthn/output/credits-dark.svg" width="100%" alt="End card. 魚魚棟 (ilynthn), edits as meguminily. Code: JavaScript, Rust, C#, C++, PowerShell. Runs on Node, Tauri, WebView2. Edit: After Effects, Premiere, Remotion. Showing: MeguLit">
+    <img src="https://raw.githubusercontent.com/ilynthn/ilynthn/output/credits-dark.svg" width="100%" alt="End card. ILYNTHN, edits as meguminily. Code: JavaScript, Rust, C#, C++, PowerShell. Runs on Node, Tauri, WebView2. Edit: After Effects, Premiere, Remotion. Showing: MeguLit">
   </picture>
 </p>
 

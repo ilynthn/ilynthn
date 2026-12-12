@@ -7,7 +7,6 @@
 import {readFileSync, writeFileSync, mkdirSync} from 'node:fs';
 import {join, dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {markBox, markSvg} from './name-mark.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..');
@@ -286,19 +285,19 @@ const creditsSvg = (t) => {
     return tiny(cx - 22, y, role, t.dim, 'end') +
       `<text x="${cx}" y="${y + 1}" font-family="CZ,serif" font-weight="700" font-size="14.5" letter-spacing="1.4" fill="${i === 3 ? RED : t.ink}">${esc(names)}</text>`;
   }).join('');
-  // the emblem grows blade by blade when the card loads, then a sheen sweeps across it;
-  // it sits centred over the rule, as wide as fits between the label and the rule
-  const mb = markBox('v4'), nw = Math.min(294, 136 * mb.w / mb.h);
-  const name = markSvg({variant: 'v4', theme: t.bg === '#f4f4f2' ? 'light' : 'dark', uid: 'nm', width: nw, x: Math.round(188 - nw / 2), y: Math.round(202 - nw * mb.h / mb.w)});
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="End card. 魚魚棟 (ilynthn). Code: JavaScript, Rust, C#, C++, PowerShell. Runs on Node, Tauri, WebView2. Edit: After Effects, Premiere, Remotion, as meguminily. Showing: MeguLit">
+  // the name: a still of the 3D chrome render (assets/ilynthn-chrome-*.png, red rule included), fading in;
+  // name and tagline sit centred in the left column, on the middle of the divider (y 177)
+  const png = readFileSync(join(root, 'assets', `ilynthn-chrome-${t.bg === '#f4f4f2' ? 'light' : 'dark'}.png`));
+  const nw = 260, nh = Math.round(nw * png.readUInt32BE(20) / png.readUInt32BE(16));
+  const top = Math.round(177 - (nh + 30) / 2);
+  const name = `<image x="58" y="${top}" width="${nw}" height="${nh}" href="data:image/png;base64,${png.toString('base64')}" opacity="0"><animate attributeName="opacity" values="0;1" dur=".7s" begin=".1s" fill="freeze"/></image>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="End card. ILYNTHN. Code: JavaScript, Rust, C#, C++, PowerShell. Runs on Node, Tauri, WebView2. Edit: After Effects, Premiere, Remotion, as meguminily. Showing: MeguLit">
 <style>text{white-space:pre}${FONTS.cz}${FONTS.mono}.blink{animation:bl 1.1s steps(1) infinite}@keyframes bl{50%{opacity:0}}@media (prefers-reduced-motion:reduce){.blink{animation:none}}</style>
 <rect width="${W}" height="${H}" rx="6" fill="${t.bg}"/>
 ${frame(W, H, t)}
 ${tiny(40, 47, 'end card', RED)}
 ${name}
-<line x1="58" x2="318" y1="206" y2="206" stroke="${RED}" stroke-width="2"/>
-<text x="60" y="240" font-family="CZ,serif" font-weight="700" font-size="20" letter-spacing="8" fill="${t.ink}">ILYNTHN</text>
-${tiny(60, 266, 'edits as meguminily', t.dim)}
+${tiny(188, top + nh + 26, 'edits as meguminily', t.dim, 'middle')}
 <line x1="340" x2="340" y1="92" y2="262" stroke="${t.faint}" stroke-dasharray="3 4"/>
 ${body}
 ${tiny(40, H - 36, 'thanks for watching', t.dim)}
@@ -307,21 +306,29 @@ ${tiny(40, H - 36, 'thanks for watching', t.dim)}
 </svg>`;
 };
 
-/* ---------- link chips: one style for every channel ---------- */
-const ICONS = JSON.parse(readFileSync(join(here, 'icons.json'), 'utf8')); // simple-icons paths, CC0
+/* ---------- link chips: one style for every channel, and for the MeguLit links ---------- */
+// bilibili / youtube / tiktok / github: simple-icons paths, CC0. download and globe are drawn here (globe as a stroke).
+const ICONS = JSON.parse(readFileSync(join(here, 'icons.json'), 'utf8'));
 const CHIPS = [
   ['bilibili', 'bilibili', 'bilibili'],
   ['youtube', 'youtube', 'youtube'],
   ['douyin', 'tiktok', 'douyin'],
   ['tiktok', 'tiktok', 'tiktok'],
 ];
+const LINKS = [
+  ['download', 'download', 'download'],
+  ['megulit.com', 'globe', 'site'],
+  ['source', 'github', 'source'],
+];
 const chipSvg = (label, icon, t) => {
+  const ic = ICONS[icon], d = typeof ic === 'string' ? ic : ic.d;
+  const paint = typeof ic === 'string' ? `fill="${t.ink}"` : `fill="none" stroke="${t.ink}" stroke-width="${ic.stroke}" stroke-linecap="round"`;
   const W = 200, H = 48;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}">
 <style>text{white-space:pre}${FONTS.mono}</style>
 <rect x=".5" y=".5" width="${W - 1}" height="${H - 1}" rx="6" fill="${t.bg}" stroke="${t.faint}"/>
 <rect x="0" y="14" width="3" height="20" fill="${RED}"/>
-<g transform="translate(20 14) scale(.8333)"><path d="${ICONS[icon]}" fill="${t.ink}"/></g>
+<g transform="translate(20 14) scale(.8333)"><path d="${d}" ${paint}/></g>
 ${tiny(54, 29, label, t.ink)}
 </svg>`;
 };
@@ -329,6 +336,6 @@ mkdirSync(out, {recursive: true});
 for (const [name, t] of Object.entries(THEMES)) {
   writeFileSync(join(out, `timeline-${name}.svg`), calendarSvg(t));
   writeFileSync(join(out, `credits-${name}.svg`), creditsSvg(t));
-  for (const [label, icon, file] of CHIPS) writeFileSync(join(out, `chip-${file}-${name}.svg`), chipSvg(label, icon, t));
+  for (const [label, icon, file] of [...CHIPS, ...LINKS]) writeFileSync(join(out, `chip-${file}-${name}.svg`), chipSvg(label, icon, t));
 }
 console.log(`ok (${source}): ${yearTotal} past year, streak ${current}/${longest}, all time ${allTime} -> ${out}`);
