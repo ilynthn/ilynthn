@@ -7,7 +7,7 @@
 import {readFileSync, writeFileSync, mkdirSync} from 'node:fs';
 import {join, dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {metalSvg, box, PAD} from './name-metal.mjs';
+import {markSvg} from './name-mark.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..');
@@ -280,25 +280,24 @@ const creditsSvg = (t) => {
     ['edit', 'AFTER EFFECTS  PREMIERE  REMOTION'],
     ['showing', 'MEGULIT'],
   ];
-  const cx = 432;
+  const cx = 452;
   const body = rows.map(([role, names], i) => {
     const y = 120 + i * 44;
     return tiny(cx - 22, y, role, t.dim, 'end') +
       `<text x="${cx}" y="${y + 1}" font-family="CZ,serif" font-weight="700" font-size="14.5" letter-spacing="1.4" fill="${i === 3 ? RED : t.ink}">${esc(names)}</text>`;
   }).join('');
-  const em = 78; // the name's em size, px
-  const name = metalSvg({theme: t.bg === '#f4f4f2' ? 'light' : 'dark', uid: 'nm', height: box().h * em / 1000,
-    x: 50 - PAD.x * em / 1000, y: 104 - PAD.top * em / 1000});
+  // the wordmark grows in stroke order when the card loads, then a highlight runs along its lines
+  const name = markSvg({variant: 'v4', theme: t.bg === '#f4f4f2' ? 'light' : 'dark', uid: 'nm', width: 294, x: 36, y: 80, line: .9});
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="End card. 魚魚棟 (ilynthn). Code: JavaScript, Rust, C#, C++, PowerShell. Runs on Node, Tauri, WebView2. Edit: After Effects, Premiere, Remotion, as meguminily. Showing: MeguLit">
 <style>text{white-space:pre}${FONTS.cz}${FONTS.mono}.blink{animation:bl 1.1s steps(1) infinite}@keyframes bl{50%{opacity:0}}@media (prefers-reduced-motion:reduce){.blink{animation:none}}</style>
 <rect width="${W}" height="${H}" rx="6" fill="${t.bg}"/>
 ${frame(W, H, t)}
 ${tiny(40, 47, 'end card', RED)}
 ${name}
-<line x1="58" x2="300" y1="206" y2="206" stroke="${RED}" stroke-width="2"/>
+<line x1="58" x2="318" y1="206" y2="206" stroke="${RED}" stroke-width="2"/>
 <text x="60" y="240" font-family="CZ,serif" font-weight="700" font-size="20" letter-spacing="8" fill="${t.ink}">ILYNTHN</text>
 ${tiny(60, 266, 'edits as meguminily', t.dim)}
-<line x1="318" x2="318" y1="92" y2="262" stroke="${t.faint}" stroke-dasharray="3 4"/>
+<line x1="340" x2="340" y1="92" y2="262" stroke="${t.faint}" stroke-dasharray="3 4"/>
 ${body}
 ${tiny(40, H - 36, 'thanks for watching', t.dim)}
 <text x="${W - 58}" y="${H - 32}" text-anchor="end" font-family="CZ,serif" font-weight="700" font-size="22" letter-spacing="6" fill="${t.ink}">FIN</text>
