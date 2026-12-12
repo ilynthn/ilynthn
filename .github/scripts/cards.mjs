@@ -7,6 +7,7 @@
 import {readFileSync, writeFileSync, mkdirSync} from 'node:fs';
 import {join, dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {metalSvg, box, PAD} from './name-metal.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..');
@@ -64,7 +65,6 @@ const allTime = dates.reduce((s, d) => s + allDays.get(d), 0) + restrictedAllTim
 const font = (name, file, style = 'normal') =>
   `@font-face{font-family:${name};font-style:${style};src:url(data:font/woff2;base64,${readFileSync(join(root, 'assets/fonts', file)).toString('base64')}) format('woff2')}`;
 const FONTS = {
-  dg: font('DG', 'dela-gothic-one-sub.woff2'),
   cz: font('CZ', 'cinzel-bold.woff2'),
   mono: font('PM', 'megu-mono-light.woff2'),
 };
@@ -245,14 +245,15 @@ const creditsSvg = (t) => {
     return tiny(cx - 22, y, role, t.dim, 'end') +
       `<text x="${cx}" y="${y + 1}" font-family="CZ,serif" font-weight="700" font-size="14.5" letter-spacing="1.4" fill="${i === 3 ? RED : t.ink}">${esc(names)}</text>`;
   }).join('');
-  const name = (dx, dy, fill, extra = '') =>
-    `<text x="${56 + dx}" y="${178 + dy}" font-family="DG,sans-serif" font-size="76" letter-spacing="2" fill="${fill}" ${extra}>魚魚棟</text>`;
+  const em = 78; // the name's em size, px
+  const name = metalSvg({theme: t.bg === '#f4f4f2' ? 'light' : 'dark', uid: 'nm', height: box().h * em / 1000,
+    x: 50 - PAD.x * em / 1000, y: 104 - PAD.top * em / 1000});
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="End card. 魚魚棟 (ilynthn). Code: JavaScript, Rust, C#, C++, PowerShell. Runs on Node, Tauri, WebView2. Edit: After Effects, Premiere, Remotion, as meguminily. Showing: MeguLit">
-<style>text{white-space:pre}${FONTS.dg}${FONTS.cz}${FONTS.mono}.blink{animation:bl 1.1s steps(1) infinite}@keyframes bl{50%{opacity:0}}@media (prefers-reduced-motion:reduce){.blink{animation:none}}</style>
+<style>text{white-space:pre}${FONTS.cz}${FONTS.mono}.blink{animation:bl 1.1s steps(1) infinite}@keyframes bl{50%{opacity:0}}@media (prefers-reduced-motion:reduce){.blink{animation:none}}</style>
 <rect width="${W}" height="${H}" rx="6" fill="${t.bg}"/>
 ${frame(W, H, t)}
 ${tiny(40, 47, 'end card', RED)}
-${name(7, 6, RED)}${name(0, 0, t.ink, t.bg === '#f4f4f2' ? 'style="mix-blend-mode:multiply"' : '')}
+${name}
 <line x1="58" x2="300" y1="206" y2="206" stroke="${RED}" stroke-width="2"/>
 <text x="60" y="240" font-family="CZ,serif" font-weight="700" font-size="20" letter-spacing="8" fill="${t.ink}">ILYNTHN</text>
 ${tiny(60, 266, 'edits as meguminily', t.dim)}
