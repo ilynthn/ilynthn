@@ -1,7 +1,8 @@
 // Builds the profile's SVG shots from the GitHub GraphQL API.
-//   shot 02: the contribution year as an edit timeline; chomusuke hops along it as the playhead,
-//            lighting each week it lands on, and the year ends on an explosion.
-//   end card: credits, set like the last frame of an edit.
+//   shot 02: the contribution year as an edit timeline; Chomusuke hops along it as the playhead,
+//            lighting each week it passes, and the year ends on a flash and a hue cycle.
+//   end card: the signature and the credits, set like the last frame of an edit.
+//   chips: one link chip per channel, in the same style.
 // Usage: GITHUB_TOKEN=... node .github/scripts/cards.mjs <login> <outDir>
 import {readFileSync, writeFileSync, mkdirSync} from 'node:fs';
 import {join, dirname} from 'node:path';
@@ -63,9 +64,9 @@ const allTime = dates.reduce((s, d) => s + allDays.get(d), 0) + restrictedAllTim
 const font = (name, file, style = 'normal') =>
   `@font-face{font-family:${name};font-style:${style};src:url(data:font/woff2;base64,${readFileSync(join(root, 'assets/fonts', file)).toString('base64')}) format('woff2')}`;
 const FONTS = {
-  it: font('CI', 'cormorant-italic.woff2', 'italic'),
+  dg: font('DG', 'dela-gothic-one-sub.woff2'),
+  cz: font('CZ', 'cinzel-bold.woff2'),
   mono: font('PM', 'megu-mono-light.woff2'),
-  jp: font('JM', 'noto-serif-jp-sub.woff2'),
 };
 const THEMES = {
   dark: {bg: '#000000', ink: '#f4f4f2', dim: '#8a8a8a', faint: 'rgba(244,244,242,.16)', cell0: '#151515',
@@ -86,94 +87,67 @@ const frame = (W, H, t) => {
 const tiny = (x, y, s, fill, anchor = 'start', extra = '') =>
   `<text x="${x}" y="${y}" font-family="PM,ui-monospace,monospace" font-size="10.5" letter-spacing="4.2" fill="${fill}" text-anchor="${anchor}" ${extra}>${esc(s)}</text>`;
 
-/* ---------- chomusuke, pixel sprite, facing right ---------- */
-// k body, r forehead cross, e eye, w bat wing. Two frames: wings up / wings down.
-const SPRITE_UP = [
-  '...w.w.......k...k.',
-  '..wwwww......kk.kk.',
-  '...wwww.....kkkkkkk',
-  '....ww......kkkrkkk',
-  '......w.....kkrrrkk',
-  '.......w....kkkrkkk',
-  '.k......w...kekkkek',
-  '.k.....kkkkkkkkkkk.',
-  '..k.kkkkkkkkkkkkk..',
-  '...kkkkkkkkkkkkk...',
-  '...kkkkkkkkkkkkk...',
-  '...kk..kk...kk..kk.',
-];
-const SPRITE_DOWN = [
-  '.............k...k.',
-  '.............kk.kk.',
-  '............kkkkkkk',
-  '............kkkrkkk',
-  '............kkrrrkk',
-  '..wwww......kkkrkkk',
-  '.kwwwwww....kekkkek',
-  '.k..wwwwkkkkkkkkkk.',
-  '..k.kkkkkkkkkkkkk..',
-  '...kkkkkkkkkkkkk...',
-  '...kkkkkkkkkkkkk...',
-  '....kk.kk..kk.kk...',
-];
-const PX = 3;
-const SPR_W = SPRITE_UP[0].length * PX, SPR_H = SPRITE_UP.length * PX;
-const sprite = (rows) => {
-  const col = {k: '#0a0a0a', r: RED, e: '#f2c94c', w: '#262626'};
-  let s = '';
-  rows.forEach((r, y) => [...r].forEach((c, x) => {
-    if (c !== '.') s += `<rect x="${x * PX}" y="${y * PX}" width="${PX}" height="${PX}" fill="${col[c]}"/>`;
-  }));
-  return s;
-};
+/* ---------- chomusuke: official art cutout with a white sticker rim (assets/chomusuke.png) ---------- */
+const CHOMU = `data:image/png;base64,${readFileSync(join(root, 'assets/chomusuke.png')).toString('base64')}`;
+const CAT_H = 78, CAT_W = Math.round(CAT_H * 155 / 182);
 
 /* ---------- shot 02: the year as a timeline ---------- */
 const calendarSvg = (t) => {
-  const W = 880, H = 330, CELL = 11, GAP = 3, STEP = CELL + GAP;
+  const W = 880, H = 384, CELL = 11, GAP = 3, STEP = CELL + GAP;
   const weeks = cal.weeks;
-  const gx = Math.round((W - weeks.length * STEP + GAP) / 2), gy = 132;
+  const gx = Math.round((W - weeks.length * STEP + GAP) / 2), gy = 176;
   const gBottom = gy + 7 * STEP - GAP;
-
-  // velo: the cat sprints through empty weeks and slows to a crawl over busy ones (smoothed, like a speed curve)
-  const totals = weeks.map((w) => w.contributionDays.reduce((s, d) => s + d.contributionCount, 0));
-  const peak = Math.max(1, ...totals);
-  const heat = totals.map((v) => Math.sqrt(v / peak));
-  const smooth = heat.map((_, i) => Math.max(...[-2, -1, 0, 1, 2].map((k) => (heat[i + k] ?? 0) * (1 - Math.abs(k) * 0.3))));
-  const hops = smooth.map((h) => 0.055 + 0.42 * h);
-  const START = 0.9;
-  const lands = [];
-  hops.reduce((acc, d) => { lands.push(acc + d); return acc + d; }, START);
-  const END = lands.at(-1);
-  const BOOM = END + 0.1, T = Math.ceil(BOOM + 5.2), CUT = T - 0.6;
-  const p = (s) => `${Math.min(100, Math.max(0, (s / T) * 100)).toFixed(3)}%`;
-
-  const footY = gy - 4;
-  const catAt = (cx) => [cx - SPR_W * 0.62, footY - SPR_H];
-  const startX = gx - 2;
-  const start = catAt(startX);
   const colX = (i) => gx + i * STEP + CELL / 2;
 
-  let kf = `0%,${p(START)}{transform:translate(${start[0]}px,${start[1]}px);animation-timing-function:ease-out}`;
-  let prevX = start[0];
-  weeks.forEach((_, i) => {
-    const [x, y] = catAt(colX(i));
-    const t0 = lands[i] - hops[i];
-    const lift = 3 + 30 * heat[i];
-    kf += `${p(t0 + hops[i] * 0.5)}{transform:translate(${((prevX + x) / 2).toFixed(1)}px,${(y - lift).toFixed(1)}px);animation-timing-function:ease-in}`;
-    kf += `${p(lands[i])}{transform:translate(${x.toFixed(1)}px,${y}px);animation-timing-function:ease-out}`;
-    prevX = x;
-  });
-  kf += `${p(CUT)}{transform:translate(${prevX.toFixed(1)}px,${start[1]}px)}${p(CUT + 0.02)},100%{transform:translate(${start[0]}px,${start[1]}px)}`;
+  // hops: one per busy week (slow, high), empty stretches crossed five weeks at a time (fast, low): a speed ramp
+  const totals = weeks.map((w) => w.contributionDays.reduce((s, d) => s + d.contributionCount, 0));
+  const peak = Math.max(1, ...totals);
+  const heat = (i) => Math.sqrt(totals[i] / peak);
+  const hops = [];
+  for (let i = 0; i < weeks.length;) {
+    if (totals[i] > 0) { hops.push({to: i, dur: 0.3 + 0.16 * heat(i), lift: 22 + 26 * heat(i)}); i++; continue; }
+    let j = i;
+    while (j < weeks.length && totals[j] === 0 && j - i < 5) j++;
+    hops.push({to: j - 1, dur: 0.2, lift: 12});
+    i = j;
+  }
+  const START = 0.7, x0 = gx - 18;
+  let clock = START, px = x0;
+  const lightAt = new Array(weeks.length).fill(0);
+  for (const h of hops) {
+    h.from = px; h.t0 = clock; h.t1 = clock + h.dur; h.x = colX(h.to);
+    for (let c = 0; c < weeks.length; c++) {
+      const cx = colX(c);
+      if (cx > h.from && cx <= h.x + 0.1) lightAt[c] = h.t0 + ((cx - h.from) / (h.x - h.from)) * h.dur;
+    }
+    clock = h.t1; px = h.x;
+  }
+  const END = clock;
+  const BOOM = END + 0.12, T = Math.ceil(BOOM + 4.2), CUT = T - 0.6;
+  const p = (s) => `${Math.min(100, Math.max(0, (s / T) * 100)).toFixed(3)}%`;
+  const footY = gy - 3;
+  const at = (x, y = 0) => `translate(${(x - CAT_W / 2).toFixed(1)}px,${(footY - CAT_H + y).toFixed(1)}px)`;
 
-  let ph = `0%,${p(START)}{transform:translateX(${startX}px)}`;
-  weeks.forEach((_, i) => { ph += `${p(lands[i])}{transform:translateX(${colX(i)}px)}`; });
-  ph += `${p(CUT)}{transform:translateX(${colX(weeks.length - 1)}px)}${p(CUT + 0.02)},100%{transform:translateX(${startX}px)}`;
+  // position (outer) and squash / tilt (inner) on the same clock
+  let kf = `0%,${p(START)}{transform:${at(x0)};animation-timing-function:ease-out}`;
+  let sq = `0%,${p(START)}{transform:none}`;
+  for (const h of hops) {
+    const mid = (h.t0 + h.t1) / 2;
+    kf += `${p(mid)}{transform:${at((h.from + h.x) / 2, -h.lift)};animation-timing-function:ease-in}${p(h.t1)}{transform:${at(h.x)};animation-timing-function:ease-out}`;
+    sq += `${p(h.t0 + 0.02)}{transform:scale(.92,1.1)}${p(mid)}{transform:rotate(-9deg) scale(.96,1.05)}${p(h.t1)}{transform:scale(1.2,.78)}${p(h.t1 + Math.min(0.09, h.dur * 0.3))}{transform:none}`;
+  }
+  kf += `${p(CUT)}{transform:${at(px)}}${p(CUT + 0.02)},100%{transform:${at(x0)}}`;
+  sq += `${p(BOOM)}{transform:none}${p(BOOM + 0.05)}{transform:scale(1.25,.75)}${p(BOOM + 0.22)},100%{transform:none}`;
+
+  let ph = `0%,${p(START)}{transform:translateX(${x0}px)}`;
+  for (const h of hops) ph += `${p(h.t1)}{transform:translateX(${h.x}px)}`;
+  ph += `${p(CUT)}{transform:translateX(${px}px)}${p(CUT + 0.02)},100%{transform:translateX(${x0}px)}`;
 
   let base = '', lit = '', tint = '', flashes = '', css = '';
   weeks.forEach((w, i) => {
     const offset = i === 0 ? 7 - w.contributionDays.length : 0;
     const x = gx + i * STEP;
-    const L = lands[i];
+    const L = lightAt[i];
     css += `.c${i}{animation:k${i} ${T}s infinite}@keyframes k${i}{0%,${p(L - 0.01)}{opacity:0}${p(L + 0.03)}{opacity:1}${p(CUT)}{opacity:1}${p(CUT + 0.02)},100%{opacity:0}}`;
     if (totals[i] > 0) {
       css += `.f${i}{animation:q${i} ${T}s infinite}@keyframes q${i}{0%,${p(L - 0.01)}{opacity:0}${p(L)}{opacity:.95}${p(L + 0.25)},100%{opacity:0}}`;
@@ -203,42 +177,36 @@ const calendarSvg = (t) => {
   });
 
   const hueSteps = Array.from({length: 11}, (_, i) => -35 * i).join(';');
-  const bx = colX(weeks.length - 1), by = footY - SPR_H / 2;
-  const rays = Array.from({length: 24}, (_, i) => {
-    const a = (i / 24) * Math.PI * 2, r0 = 34, r1 = 70 + (i % 3) * 34;
+  const bx = px, by = footY - CAT_H / 2;
+  const rays = Array.from({length: 26}, (_, i) => {
+    const a = (i / 26) * Math.PI * 2, r0 = 52, r1 = 90 + (i % 3) * 40;
     return `<line x1="${(bx + Math.cos(a) * r0).toFixed(1)}" y1="${(by + Math.sin(a) * r0).toFixed(1)}" x2="${(bx + Math.cos(a) * r1).toFixed(1)}" y2="${(by + Math.sin(a) * r1).toFixed(1)}" stroke="${i % 4 ? t.ink : RED}" stroke-width="${i % 4 ? 1 : 2}"/>`;
   }).join('');
-  const word = 'エクスプロージョン！';
-  const wordW = 520, wordX = W / 2 - wordW / 2, wordY = gy + 62;
-  const typeEnd = BOOM + 0.25 + word.length / 24;
+
+  const catLayer = (cls, extra = '') =>
+    `<g class="cat ${cls}" ${extra}><g class="sq"><image href="${CHOMU}" width="${CAT_W}" height="${CAT_H}"/></g></g>`;
 
   css += `
   .cat{animation:hop ${T}s infinite}@keyframes hop{${kf}}
+  .sq{transform-box:fill-box;transform-origin:50% 100%;animation:sq ${T}s infinite}@keyframes sq{${sq}}
   .ph{animation:ph ${T}s infinite}@keyframes ph{${ph}}
-  .wa{animation:wa .26s steps(1) infinite}.wb{animation:wb .26s steps(1) infinite}
-  @keyframes wa{0%{opacity:1}50%{opacity:0}}@keyframes wb{0%{opacity:0}50%{opacity:1}}
   .shake{animation:sh ${T}s steps(1) infinite}
   @keyframes sh{0%,${p(BOOM)}{transform:none}${p(BOOM + .04)}{transform:translate(6px,-4px)}${p(BOOM + .08)}{transform:translate(-5px,3px)}${p(BOOM + .12)}{transform:translate(3px,2px)}${p(BOOM + .16)}{transform:translate(-2px,-1px)}${p(BOOM + .22)},100%{transform:none}}
   .wf{animation:wf ${T}s steps(1) infinite}@keyframes wf{0%,${p(BOOM)}{opacity:0}${p(BOOM + .001)}{opacity:1}${p(BOOM + .067)},100%{opacity:0}}
   .rf{animation:rf ${T}s steps(1) infinite}@keyframes rf{0%,${p(BOOM + .067)}{opacity:0}${p(BOOM + .068)}{opacity:1}${p(BOOM + .134)},100%{opacity:0}}
-  .tint{animation:tn ${T}s infinite}@keyframes tn{0%,${p(BOOM + .13)}{opacity:0}${p(BOOM + .14)}{opacity:.92}${p(BOOM + 1.2)}{opacity:.92}${p(BOOM + 1.6)},100%{opacity:0}}
+  .tint{animation:tn ${T}s infinite}@keyframes tn{0%,${p(BOOM + .13)}{opacity:0}${p(BOOM + .14)}{opacity:.9}${p(BOOM + 1.1)}{opacity:.9}${p(BOOM + 1.5)},100%{opacity:0}}
   .ring{transform-box:fill-box;transform-origin:center;animation:rg ${T}s infinite}
   @keyframes rg{0%,${p(BOOM)}{transform:scale(.05);opacity:0}${p(BOOM + .01)}{transform:scale(.08);opacity:1;animation-timing-function:cubic-bezier(.1,.9,.2,1)}${p(BOOM + 1)}{transform:scale(1);opacity:0}100%{opacity:0}}
   .rays{animation:ry ${T}s steps(1) infinite}@keyframes ry{0%,${p(BOOM)}{opacity:0}${p(BOOM + .01)}{opacity:1}${p(BOOM + .3)},100%{opacity:0}}
-  .word{animation:wd ${T}s infinite}@keyframes wd{0%,${p(BOOM + .25)}{opacity:0}${p(BOOM + .26)}{opacity:1}${p(CUT - 1.4)}{opacity:1}${p(CUT - 1)},100%{opacity:0}}
-  .type{transform-origin:${wordX}px 0;animation:tp ${T}s steps(${word.length}) infinite}@keyframes tp{0%,${p(BOOM + .25)}{transform:scaleX(0)}${p(typeEnd)},100%{transform:scaleX(1)}}
   .cut{animation:ct ${T}s steps(1) infinite}@keyframes ct{0%,${p(CUT)}{opacity:0}${p(CUT + .01)}{opacity:1}${p(T - .1)},100%{opacity:0}}
   .blink{animation:bl 1s steps(1) infinite}@keyframes bl{50%{opacity:0}}
-  @media (prefers-reduced-motion:reduce){*{animation:none!important}g[class^=c]{opacity:1}.tint,.word,.cut,.wf,.rf,.rays,.ring{opacity:0}}`;
+  @media (prefers-reduced-motion:reduce){*{animation:none!important}g[class^=c]{opacity:1}.tint,.cut,.wf,.rf,.rays,.ring{opacity:0}}`;
 
   const range = `${weeks[0].contributionDays[0].date.replace(/-/g, '.')} → ${today.replace(/-/g, '.')}`;
   const totalStr = num(yearTotal);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" data-t="${T}" data-boom="${BOOM.toFixed(2)}" role="img" aria-label="${totalStr} contributions in the last year; chomusuke hops along the calendar">
-<style>text{white-space:pre}${FONTS.it}${FONTS.mono}${FONTS.jp}${css}</style>
-<defs><filter id="hue" color-interpolation-filters="sRGB"><feColorMatrix type="hueRotate" values="0"><animate attributeName="values" values="${hueSteps}" dur="1.1s" calcMode="discrete" repeatCount="indefinite"/></feColorMatrix></filter>
-<filter id="glow" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-<filter id="rim" x="-10%" y="-10%" width="120%" height="120%"><feMorphology in="SourceAlpha" operator="dilate" radius="1.2" result="d"/><feFlood flood-color="${t.outline || t.bg}"/><feComposite in2="d" operator="in" result="o"/><feMerge><feMergeNode in="o"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-<clipPath id="tc"><rect class="type" x="${wordX}" y="${wordY - 50}" width="${wordW}" height="70"/></clipPath></defs>
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" data-t="${T}" data-boom="${BOOM.toFixed(2)}" role="img" aria-label="${totalStr} contributions in the past year; Chomusuke hops along the calendar and lights each week">
+<style>text{white-space:pre}${FONTS.cz}${FONTS.mono}${css}</style>
+<defs><filter id="hue" color-interpolation-filters="sRGB"><feColorMatrix type="hueRotate" values="0"><animate attributeName="values" values="${hueSteps}" dur="1.1s" calcMode="discrete" repeatCount="indefinite"/></feColorMatrix></filter></defs>
 <rect width="${W}" height="${H}" rx="6" fill="${t.bg}"/>
 <g class="shake">
 ${frame(W, H, t)}
@@ -248,14 +216,13 @@ ${tiny(W - 40, 47, range, t.dim, 'end')}
 <g class="tint" opacity="0" filter="url(#hue)">${tint}</g>
 <g>${flashes}</g>
 ${ruler}
-<g class="ph"><line x1="0" x2="0" y1="${footY - SPR_H - 6}" y2="${gBottom + 4}" stroke="${RED}" stroke-width="1.5"/></g>
+<g class="ph"><line x1="0" x2="0" y1="${footY - CAT_H - 10}" y2="${gBottom + 4}" stroke="${RED}" stroke-width="1.5"/></g>
 <g class="rays" opacity="0">${rays}</g>
-<circle class="ring" cx="${bx}" cy="${by}" r="300" fill="none" stroke="${RED}" stroke-width="3" opacity="0"/>
-<g class="cat" filter="url(#rim)" shape-rendering="crispEdges"><g class="wa">${sprite(SPRITE_UP)}</g><g class="wb" opacity="0">${sprite(SPRITE_DOWN)}</g></g>
-<g class="word" opacity="0" clip-path="url(#tc)"><text x="${W / 2}" y="${wordY}" text-anchor="middle" font-family="JM,'Yu Mincho','Hiragino Mincho ProN',serif" font-weight="700" font-size="40" letter-spacing="6" fill="${t.bg}" stroke="${RED}" stroke-width="6" paint-order="stroke" filter="url(#glow)">${word}</text></g>
-${tiny(40, H - 40, `streak ${current}d     longest ${longest}d     all time ${num(allTime)}`, t.dim)}
-<text x="${W - 40}" y="${H - 36}" text-anchor="end" font-family="CI,Georgia,serif" font-style="italic" font-size="44" fill="${t.ink}">${totalStr}</text>
-${tiny(W - 52 - totalStr.length * 19, H - 40, 'past year', t.dim, 'end')}
+<circle class="ring" cx="${bx}" cy="${by}" r="320" fill="none" stroke="${RED}" stroke-width="3" opacity="0"/>
+${catLayer('main')}
+${tiny(40, H - 36, `streak ${current}d     longest ${longest}d     all time ${num(allTime)}`, t.dim)}
+<text x="${W - 40}" y="${H - 32}" text-anchor="end" font-family="CZ,serif" font-weight="700" font-size="38" letter-spacing="2" fill="${t.ink}">${totalStr}</text>
+${tiny(W - 56 - totalStr.length * 26, H - 36, 'past year', t.dim, 'end')}
 </g>
 <rect class="wf" width="${W}" height="${H}" rx="6" fill="${t.flash}" opacity="0"/>
 <rect class="rf" width="${W}" height="${H}" rx="6" fill="${RED}" opacity="0"/>
@@ -263,38 +230,62 @@ ${tiny(W - 52 - totalStr.length * 19, H - 40, 'past year', t.dim, 'end')}
 </svg>`;
 };
 
-/* ---------- end card: credits ---------- */
+/* ---------- end card: the signature on the left, the credits on the right ---------- */
 const creditsSvg = (t) => {
-  const W = 880, H = 300;
+  const W = 880, H = 340;
   const rows = [
-    ['cut by', 'meguminily', '魚魚棟'],
-    ['code', 'javascript  rust  c#  c++  powershell', ''],
-    ['runs on', 'node  tauri  webview2', ''],
-    ['edit', 'after effects  premiere  remotion', ''],
-    ['now showing', 'megulit', ''],
+    ['code', 'JAVASCRIPT  RUST  C#  C++  POWERSHELL'],
+    ['runs on', 'NODE  TAURI  WEBVIEW2'],
+    ['edit', 'AFTER EFFECTS  PREMIERE  REMOTION'],
+    ['showing', 'MEGULIT'],
   ];
-  const mid = 330;
-  const body = rows.map(([role, name, jp], i) => {
-    const y = 96 + i * 34;
-    return tiny(mid - 24, y, role, t.dim, 'end') +
-      `<text x="${mid}" y="${y + 1}" font-family="CI,Georgia,serif" font-style="italic" font-size="24" word-spacing="6" fill="${i === 4 ? RED : t.ink}">${esc(name)}</text>` +
-      (jp ? `<text x="${mid + 138}" y="${y}" font-family="JM,'Yu Mincho',serif" font-size="15" letter-spacing="5" fill="${t.dim}">${jp}</text>` : '');
+  const cx = 432;
+  const body = rows.map(([role, names], i) => {
+    const y = 120 + i * 44;
+    return tiny(cx - 22, y, role, t.dim, 'end') +
+      `<text x="${cx}" y="${y + 1}" font-family="CZ,serif" font-weight="700" font-size="14.5" letter-spacing="1.4" fill="${i === 3 ? RED : t.ink}">${esc(names)}</text>`;
   }).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="credits: cut by meguminily; code in javascript, rust, c#, c++, powershell; edit in after effects, premiere, remotion">
-<style>text{white-space:pre}${FONTS.it}${FONTS.mono}${FONTS.jp}.blink{animation:bl 1.1s steps(1) infinite}@keyframes bl{50%{opacity:0}}@media (prefers-reduced-motion:reduce){.blink{animation:none}}</style>
+  const name = (dx, dy, fill, extra = '') =>
+    `<text x="${56 + dx}" y="${178 + dy}" font-family="DG,sans-serif" font-size="76" letter-spacing="2" fill="${fill}" ${extra}>魚魚棟</text>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="End card. 魚魚棟 (ilynthn). Code: JavaScript, Rust, C#, C++, PowerShell. Runs on Node, Tauri, WebView2. Edit: After Effects, Premiere, Remotion, as meguminily. Showing: MeguLit">
+<style>text{white-space:pre}${FONTS.dg}${FONTS.cz}${FONTS.mono}.blink{animation:bl 1.1s steps(1) infinite}@keyframes bl{50%{opacity:0}}@media (prefers-reduced-motion:reduce){.blink{animation:none}}</style>
 <rect width="${W}" height="${H}" rx="6" fill="${t.bg}"/>
 ${frame(W, H, t)}
 ${tiny(40, 47, 'end card', RED)}
+${name(7, 6, RED)}${name(0, 0, t.ink, t.bg === '#f4f4f2' ? 'style="mix-blend-mode:multiply"' : '')}
+<line x1="58" x2="300" y1="206" y2="206" stroke="${RED}" stroke-width="2"/>
+<text x="60" y="240" font-family="CZ,serif" font-weight="700" font-size="20" letter-spacing="8" fill="${t.ink}">ILYNTHN</text>
+${tiny(60, 266, 'edits as meguminily', t.dim)}
+<line x1="318" x2="318" y1="92" y2="262" stroke="${t.faint}" stroke-dasharray="3 4"/>
 ${body}
-<text x="${W - 40}" y="${H - 34}" text-anchor="end" font-family="CI,Georgia,serif" font-style="italic" font-size="30" fill="${t.ink}">fin.</text>
-<rect class="blink" x="${W - 30}" y="${H - 54}" width="8" height="20" fill="${RED}"/>
-${tiny(40, H - 38, 'thanks for watching', t.dim)}
+${tiny(40, H - 36, 'thanks for watching', t.dim)}
+<text x="${W - 58}" y="${H - 32}" text-anchor="end" font-family="CZ,serif" font-weight="700" font-size="22" letter-spacing="6" fill="${t.ink}">FIN</text>
+<rect class="blink" x="${W - 50}" y="${H - 52}" width="9" height="20" fill="${RED}"/>
 </svg>`;
 };
 
+/* ---------- link chips: one style for every channel ---------- */
+const ICONS = JSON.parse(readFileSync(join(here, 'icons.json'), 'utf8')); // simple-icons paths, CC0
+const CHIPS = [
+  ['bilibili', 'bilibili', 'bilibili'],
+  ['youtube', 'youtube', 'youtube'],
+  ['douyin', 'tiktok', 'douyin'],
+  ['tiktok', 'tiktok', 'tiktok'],
+];
+const chipSvg = (label, icon, t) => {
+  const W = 200, H = 48;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}">
+<style>text{white-space:pre}${FONTS.mono}</style>
+<rect x=".5" y=".5" width="${W - 1}" height="${H - 1}" rx="6" fill="${t.bg}" stroke="${t.faint}"/>
+<rect x="0" y="14" width="3" height="20" fill="${RED}"/>
+<g transform="translate(20 14) scale(.8333)"><path d="${ICONS[icon]}" fill="${t.ink}"/></g>
+${tiny(54, 29, label, t.ink)}
+</svg>`;
+};
 mkdirSync(out, {recursive: true});
 for (const [name, t] of Object.entries(THEMES)) {
   writeFileSync(join(out, `timeline-${name}.svg`), calendarSvg(t));
   writeFileSync(join(out, `credits-${name}.svg`), creditsSvg(t));
+  for (const [label, icon, file] of CHIPS) writeFileSync(join(out, `chip-${file}-${name}.svg`), chipSvg(label, icon, t));
 }
 console.log(`ok: ${yearTotal} past year, streak ${current}/${longest}, all time ${allTime} -> ${out}`);
