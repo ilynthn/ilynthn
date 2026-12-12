@@ -27,24 +27,67 @@ const gql = async (query, variables) => {
   return json.data;
 };
 
-/* ---------- data ---------- */
-const head = await gql(`query($l:String!){user(login:$l){createdAt contributionsCollection{contributionYears restrictedContributionsCount
-  contributionCalendar{totalContributions weeks{contributionDays{date contributionCount contributionLevel}}}}}}`, {l: login});
-const user = head.user;
-const cal = user.contributionsCollection.contributionCalendar;
-const years = user.contributionsCollection.contributionYears;
+/* ---------- data ----------
+   Counts come from the contribution graph the profile itself renders (github.com/users/<login>/contributions).
+   The GraphQL calendar leaves out reviews on your own pull requests, which the profile counts once per PR per day,
+   so GraphQL alone came out about 100 short. GraphQL is kept for the year list and as a fallback. */
+const LEVELS = ['NONE', 'FIRST_QUARTILE', 'SECOND_QUARTILE', 'THIRD_QUARTILE', 'FOURTH_QUARTILE'];
+const graph = async (range = '') => {
+  const res = await fetch(`https://github.com/users/${login}/contributions${range}`, {headers: {'User-Agent': 'profile-cards'}});
+  if (!res.ok) throw new Error(`contributions page: HTTP ${res.status}`);
+  const html = await res.text();
+  const tips = new Map([...html.matchAll(/<tool-tip[^>]*for="(contribution-day-component-[\d-]+)"[^>]*>([^<]*)</g)].map((m) => [m[1], m[2]]));
+  const days = [...html.matchAll(/<td[^>]*data-date="(\d{4}-\d\d-\d\d)"[^>]*>/g)].map((m) => {
+    const id = /id="([^"]+)"/.exec(m[0])?.[1];
+    const level = Number(/data-level="(\d)"/.exec(m[0])?.[1] ?? 0);
+    const n = /^\s*([\d,]+) contribution/.exec(tips.get(id) ?? '');
+    return {date: m[1], contributionCount: n ? Number(n[1].replace(/,/g, '')) : 0, contributionLevel: LEVELS[level]};
+  }).sort((x, y) => (x.date < y.date ? -1 : 1));
+  const total = /id="js-contribution-activity-description"[^>]*>\s*([\d,]+)\s+contribution/.exec(html);
+  if (!days.length || !total) throw new Error('contributions page: graph not found');
+  return {days, total: Number(total[1].replace(/,/g, ''))};
+};
+// group days into sunday-first weeks, the shape the GraphQL calendar has
+const toWeeks = (days) => {
+  const weeks = [];
+  const t0 = Date.parse(days[0].date) - new Date(days[0].date).getUTCDay() * 864e5;
+  for (const d of days) {
+    const w = Math.floor((Date.parse(d.date) - t0) / (7 * 864e5));
+    (weeks[w] ??= {contributionDays: []}).contributionDays.push(d);
+  }
+  return weeks.filter(Boolean);
+};
 
+const head = await gql(`query($l:String!){user(login:$l){contributionsCollection{contributionYears restrictedContributionsCount
+  contributionCalendar{totalContributions weeks{contributionDays{date contributionCount contributionLevel}}}}}}`, {l: login});
+const years = head.user.contributionsCollection.contributionYears;
+let cal, yearTotal, source = 'profile graph';
 const allDays = new Map();
-let restrictedAllTime = 0;
-for (const y of years) {
-  const d = await gql(`query($l:String!,$f:DateTime!,$t:DateTime!){user(login:$l){contributionsCollection(from:$f,to:$t){restrictedContributionsCount
-    contributionCalendar{weeks{contributionDays{date contributionCount}}}}}}`,
-  {l: login, f: `${y}-01-01T00:00:00Z`, t: `${y}-12-31T23:59:59Z`});
-  restrictedAllTime += d.user.contributionsCollection.restrictedContributionsCount;
-  for (const w of d.user.contributionsCollection.contributionCalendar.weeks)
-    for (const day of w.contributionDays) allDays.set(day.date, day.contributionCount);
+let extraAllTime = 0;
+try {
+  const last = await graph();
+  cal = {weeks: toWeeks(last.days)};
+  yearTotal = last.total;
+  for (const y of years) {
+    const g = await graph(`?from=${y}-01-01&to=${y}-12-31`);
+    for (const d of g.days) allDays.set(d.date, d.contributionCount);
+  }
+  for (const d of last.days) allDays.set(d.date, d.contributionCount);
+} catch (e) {
+  console.warn(`${e.message}; falling back to the GraphQL calendar`);
+  source = 'graphql';
+  cal = head.user.contributionsCollection.contributionCalendar;
+  yearTotal = cal.totalContributions + head.user.contributionsCollection.restrictedContributionsCount;
+  for (const y of years) {
+    const d = await gql(`query($l:String!,$f:DateTime!,$t:DateTime!){user(login:$l){contributionsCollection(from:$f,to:$t){restrictedContributionsCount
+      contributionCalendar{weeks{contributionDays{date contributionCount}}}}}}`,
+    {l: login, f: `${y}-01-01T00:00:00Z`, t: `${y}-12-31T23:59:59Z`});
+    extraAllTime += d.user.contributionsCollection.restrictedContributionsCount;
+    for (const w of d.user.contributionsCollection.contributionCalendar.weeks)
+      for (const day of w.contributionDays) allDays.set(day.date, day.contributionCount);
+  }
+  for (const w of cal.weeks) for (const day of w.contributionDays) allDays.set(day.date, day.contributionCount);
 }
-for (const w of cal.weeks) for (const day of w.contributionDays) allDays.set(day.date, day.contributionCount);
 
 const today = cal.weeks.at(-1).contributionDays.at(-1).date;
 const dates = [...allDays.keys()].filter((d) => d <= today).sort();
@@ -57,9 +100,7 @@ for (let i = dates.length - 1; i >= 0; i--) {
   else if (i === dates.length - 1) continue; // today may still be empty
   else break;
 }
-// private contributions are only visible as counts to a GITHUB_TOKEN; add them so the totals match the profile
-const yearTotal = cal.totalContributions + user.contributionsCollection.restrictedContributionsCount;
-const allTime = dates.reduce((s, d) => s + allDays.get(d), 0) + restrictedAllTime;
+const allTime = dates.reduce((s, d) => s + allDays.get(d), 0) + extraAllTime;
 
 /* ---------- shared look ---------- */
 const font = (name, file, style = 'normal') =>
@@ -289,4 +330,4 @@ for (const [name, t] of Object.entries(THEMES)) {
   writeFileSync(join(out, `credits-${name}.svg`), creditsSvg(t));
   for (const [label, icon, file] of CHIPS) writeFileSync(join(out, `chip-${file}-${name}.svg`), chipSvg(label, icon, t));
 }
-console.log(`ok: ${yearTotal} past year, streak ${current}/${longest}, all time ${allTime} -> ${out}`);
+console.log(`ok (${source}): ${yearTotal} past year, streak ${current}/${longest}, all time ${allTime} -> ${out}`);
