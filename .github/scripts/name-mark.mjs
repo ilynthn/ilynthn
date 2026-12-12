@@ -254,7 +254,7 @@ const buildCrest = (seed = 29) => {
   // radial fans: up and out over the outer units, down and out between the units
   const fan = (cx, cy, angles, lens, hw) => angles.forEach((a, i) => {
     const d = rot([1, 0], a), p0 = add([cx, cy], mul(d, 14)), p1 = add(p0, mul(d, lens[i]));
-    orn.push({pts: [p0, add(lerp(p0, p1, .5), mul(perp(d), lens[i] * .06)), p1], prof: 'thorn', hw});
+    orn.push({pts: [p0, lerp(p0, p1, .5), p1], prof: 'thorn', hw});
   });
   fan(300 + CW / 2 - 30, 12 - CH / 2 + 18, [-96, -72, -48, -24], [44, 60, 46, 30], 3.4);
   fan(300 + CW / 2 - 4, 20, [4, 22, 40], [34, 26, 18], 3);
@@ -265,47 +265,45 @@ const buildCrest = (seed = 29) => {
   // red drips hanging off the wings
   [[70, 96], [200, 74], [330, 50]].forEach(([x, L], i) => {
     const y0 = B + 22 - i * 4;
-    orn.push({pts: vine([x, y0], [.04 + i * .12, 1], L, 5, 1, 10), prof: 'thorn', hw: 6 - i * .8, red: true});
+    const d = nrm([.05 + i * .1, 1]); orn.push({pts: [[x, y0], add([x, y0], mul(d, L * .5)), add([x, y0], mul(d, L))], prof: 'thorn', hw: 6 - i * .8, red: true});
   });
   for (const o of orn) { push(o); push({...o, pts: o.pts.map(([x, y]) => [-x, y])}); }
   return out;
 };
 
 /* ---------- geometry to path text ---------- */
-/** dense points along a Catmull-Rom curve through pts; sharp points keep their corner */
-const sample = (pts, sharp, per = 8) => {
-  const res = [pts[0]];
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p1 = pts[i], p2 = pts[i + 1];
-    const p0 = i === 0 || sharp.has(i) ? p1 : pts[i - 1];
-    const p3 = i + 2 >= pts.length || sharp.has(i + 1) ? p2 : pts[i + 2];
-    const c1 = add(p1, mul(sub(p2, p0), 1 / 6)), c2 = sub(p2, mul(sub(p3, p1), 1 / 6));
-    for (let j = 1; j <= per; j++) {
-      const t = j / per, u = 1 - t;
-      res.push([u * u * u * p1[0] + 3 * u * u * t * c1[0] + 3 * u * t * t * c2[0] + t * t * t * p2[0],
-        u * u * u * p1[1] + 3 * u * u * t * c1[1] + 3 * u * t * t * c2[1] + t * t * t * p2[1]]);
-    }
-  }
+/** straight segments between the points, sampled densely so the width profile can vary along them */
+const sample = (pts, per = 8) => {
+  const res = [{p: pts[0], v: 0}];
+  for (let i = 0; i < pts.length - 1; i++)
+    for (let j = 1; j <= per; j++) res.push({p: lerp(pts[i], pts[i + 1], j / per), v: j === per && i + 1 < pts.length - 1 ? i + 1 : -1});
   return res;
 };
+// width profiles, piecewise linear so the edges stay straight and the tips come to points
 const PROF = {
-  lens: (t) => Math.pow(Math.sin(Math.PI * t), .6),
-  blade: (t) => Math.pow(Math.sin(Math.PI * Math.pow(t, .62)), .7),
-  thorn: (t) => Math.pow(1 - t, .85) * Math.min(1, .35 + t * 6),
+  lens: (t) => Math.min(1, t / .28, (1 - t) / .28),
+  blade: (t) => Math.min(t / .12, (1 - t) / .88),
+  thorn: (t) => Math.min(.6 + t * 10, 1 - t),
 };
-/** the two edges of a tapered ribbon around the centreline */
+/** the two edges of a knife-edged ribbon around the centreline; corners get a mitred offset */
 const ribbon = (o) => {
-  const c = sample(o.pts, o.sharp);
-  const L = [0]; for (let i = 1; i < c.length; i++) L.push(L[i - 1] + len(sub(c[i], c[i - 1])));
+  const c = sample(o.pts);
+  const L = [0]; for (let i = 1; i < c.length; i++) L.push(L[i - 1] + len(sub(c[i].p, c[i - 1].p)));
   const T = L.at(-1) || 1;
+  const segN = (i) => perp(nrm(sub(o.pts[i + 1], o.pts[i])));
   const A = [], B = [];
-  c.forEach((p, i) => {
-    const d = nrm(sub(c[Math.min(i + 1, c.length - 1)], c[Math.max(i - 1, 0)])), n = perp(d);
-    const w = o.hw * PROF[o.prof](L[i] / T);
+  let seg = 0;
+  c.forEach(({p, v}, i) => {
+    let n;
+    if (v > 0) { // a corner: mitre between the two segment normals
+      const n1 = segN(v - 1), n2 = segN(v), m = nrm(add(n1, n2)), cos = Math.max(.35, m[0] * n1[0] + m[1] * n1[1]);
+      n = mul(m, 1 / cos); seg = v;
+    } else n = segN(Math.min(seg, o.pts.length - 2));
+    const w = Math.max(0, o.hw * PROF[o.prof](L[i] / T));
     A.push(add(p, mul(n, w))); B.push(sub(p, mul(n, w)));
   });
-  const line = (P) => 'M' + P.map((p) => `${f1(p[0])} ${f1(p[1])}`).join('L');
-  return {a: line(A), b: line(B), mid: line(c)};
+  const line = (P) => 'M' + P.map((q) => `${f1(q[0])} ${f1(q[1])}`).join('L');
+  return {a: line(A), b: line(B), mid: line(c.map((x) => x.p))};
 };
 
 const RED_STOPS = {
@@ -365,10 +363,10 @@ export const markSvg = ({variant = 'v1', theme = 'dark', uid = 'mk', width = 800
       const hl = dark ? '#ffffff' : '#c8323c';
       if (t) {
         const ph = (t.flow * 1.7 + i * .137) % 1.7;
-        if (ph < 1 && q(i) >= 1) flows += `<path d="${r.a}" pathLength="1" stroke="${hl}" stroke-width="${W(1.3)}" stroke-dasharray="0 ${ph.toFixed(3)} .06 2" stroke-linecap="round"/>`;
+        if (ph < 1 && q(i) >= 1) flows += `<path d="${r.a}" pathLength="1" stroke="${hl}" stroke-width="${W(1.3)}" stroke-dasharray="0 ${ph.toFixed(3)} .06 2"/>`;
       } else {
         const delay = (GROW + (i * .41) % 4.6).toFixed(2);
-        flows += `<path d="${r.a}" pathLength="1" stroke="${hl}" stroke-width="${W(1.3)}" stroke-dasharray=".06 2" stroke-dashoffset=".06" stroke-linecap="round" opacity="0"><set attributeName="opacity" to="1" begin="${delay}s"/><animate attributeName="stroke-dashoffset" values=".06;-1;-1" keyTimes="0;.3;1" dur="6s" begin="${delay}s" repeatCount="indefinite"/></path>`;
+        flows += `<path d="${r.a}" pathLength="1" stroke="${hl}" stroke-width="${W(1.3)}" stroke-dasharray=".06 2" stroke-dashoffset=".06" opacity="0"><set attributeName="opacity" to="1" begin="${delay}s"/><animate attributeName="stroke-dashoffset" values=".06;-1;-1" keyTimes="0;.3;1" dur="6s" begin="${delay}s" repeatCount="indefinite"/></path>`;
       }
     }
   });
@@ -376,7 +374,7 @@ export const markSvg = ({variant = 'v1', theme = 'dark', uid = 'mk', width = 800
   const tips = S.filter((o) => o.tip).map((o) => (o.tip === 'end' ? o.pts.at(-1) : o.pts[0])).sort((a, b) => a[1] - b[1]).slice(0, 4);
   const glints = tips.map((p, i) => {
     const r = 14 * k, c = dark ? '#fff' : '#c8323c';
-    const flare = `<path d="M${f1(-r)} 0H${f1(r)}M0 ${f1(-r)}V${f1(r)}M${f1(-r * .32)} ${f1(-r * .32)}L${f1(r * .32)} ${f1(r * .32)}M${f1(r * .32)} ${f1(-r * .32)}L${f1(-r * .32)} ${f1(r * .32)}" stroke="${c}" stroke-width="${W(1.1)}" stroke-linecap="round"/><circle r="${W(1.7)}" fill="${c}"/>`;
+    const flare = `<path d="M${f1(-r)} 0H${f1(r)}M0 ${f1(-r)}V${f1(r)}M${f1(-r * .32)} ${f1(-r * .32)}L${f1(r * .32)} ${f1(r * .32)}M${f1(r * .32)} ${f1(-r * .32)}L${f1(-r * .32)} ${f1(r * .32)}" stroke="${c}" stroke-width="${W(1.1)}" stroke-linecap="butt"/>`;
     if (t) {
       const ph = (t.glint + i * .29) % 1, s = ph < .08 ? Math.sin(ph / .08 * Math.PI) : 0;
       return s > 0 ? `<g transform="translate(${f1(p[0])} ${f1(p[1])}) scale(${s.toFixed(3)})">${flare}</g>` : '';
@@ -391,14 +389,14 @@ export const markSvg = ({variant = 'v1', theme = 'dark', uid = 'mk', width = 800
   const fadeIn = (to) => (t ? '' : `<animate attributeName="opacity" values="0;0;${to}" keyTimes="0;.8;1" dur="${GROW}s" fill="freeze"/>`);
   const sOp = dark ? 1 : 1;
   const split = `<g clip-path="url(#${id('bands')})" fill="none" opacity="${t ? on(.8) * sOp : 0}">${fadeIn(sOp)}
-<path d="${all}" stroke="#ff2a6d" stroke-width="${W(1.3)}" opacity="${dark ? .75 : .85}" transform="translate(${f1(-1.6 * k)} 0)"/>
-<path d="${all}" stroke="${dark ? '#a3121f' : '#c8323c'}" stroke-width="${W(1.3)}" opacity=".9" transform="translate(${f1(1.6 * k)} ${f1(.8 * k)})"/></g>`;
+<path d="${all}" stroke="${dark ? '#e6e9ef' : '#111114'}" stroke-width="${W(1.2)}" opacity="${dark ? .42 : .38}" transform="translate(${f1(3.2 * k)} 0)"/>
+<path d="${all}" stroke="${dark ? '#e6e9ef' : '#111114'}" stroke-width="${W(1)}" opacity="${dark ? .22 : .2}" transform="translate(${f1(-2.4 * k)} ${f1(2.4 * k)})"/></g>`;
   const gOp = dark ? .38 : .16;
   const glow = `<g opacity="${t ? f1(on(.85) * gOp * 100) / 100 : 0}">${fadeIn(gOp)}<path d="${all}" fill="none" stroke="#c8323c" stroke-width="${W(4)}" filter="url(#${id('glow')})"/></g>`;
   const height = width * bb.h / bb.w;
   return `<svg xmlns="http://www.w3.org/2000/svg" x="${x}" y="${y}" width="${f1(width)}" height="${f1(height)}" viewBox="${f1(bb.x)} ${f1(bb.y)} ${f1(bb.w)} ${f1(bb.h)}" overflow="visible">
 <defs>${defs}<clipPath id="${id('bands')}">${bands}</clipPath><filter id="${id('glow')}" x="-10%" y="-20%" width="120%" height="140%"><feGaussianBlur stdDeviation="${f1(5 * k)}"/></filter></defs>
-${glow}${split}<g fill="none" stroke-linecap="butt" stroke-linejoin="round">${body}${flows}</g>${glints}
+${glow}${split}<g fill="none" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="6">${body}${flows}</g>${glints}
 </svg>`;
 };
 
@@ -406,5 +404,5 @@ ${glow}${split}<g fill="none" stroke-linecap="butt" stroke-linejoin="round">${bo
 export const markOutline = ({variant = 'v1', width = 800, color = '#fff', px = 1.4, seed = 29} = {}) => {
   const S = buildMark(variant, seed), bb = markBox(variant, seed), k = bb.w / width;
   const d = S.map((o) => { const r = ribbon(o); return r.a + r.b; }).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${f1(width)}" height="${f1(width * bb.h / bb.w)}" viewBox="${f1(bb.x)} ${f1(bb.y)} ${f1(bb.w)} ${f1(bb.h)}" overflow="visible"><path d="${d}" fill="none" stroke="${color}" stroke-width="${f1(px * k * 100) / 100}" stroke-linecap="round"/></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${f1(width)}" height="${f1(width * bb.h / bb.w)}" viewBox="${f1(bb.x)} ${f1(bb.y)} ${f1(bb.w)} ${f1(bb.h)}" overflow="visible"><path d="${d}" fill="none" stroke="${color}" stroke-width="${f1(px * k * 100) / 100}" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="6"/></svg>`;
 };
