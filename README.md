@@ -24,7 +24,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ilynthn/ilynthn/output/credits-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/ilynthn/ilynthn/output/credits-light.svg">
-    <img src="https://raw.githubusercontent.com/ilynthn/ilynthn/output/credits-dark.svg" width="100%" alt="End card. ILYNTHN, edits as meguminily. Code: JavaScript, Rust, C#, C++, PowerShell. Runs on Node, Tauri, WebView2. Edit: After Effects, Premiere, Remotion. Showing: MeguLit">
+    <img src="https://raw.githubusercontent.com/ilynthn/ilynthn/output/credits-dark.svg" width="100%" alt="End card. ILYNTHN, edits as meguminily. Code: C++, Rust, C#, Python, SQL. Low-level: Win32 hooks, Direct2D, DirectComposition, IL2CPP. Ships on: Tauri, llama.cpp, Cloudflare Workers, SQLite. Edit: After Effects, Blender, Premiere. Showing: MeguLit">
   </picture>
 </p>
 

@@ -131,6 +131,9 @@ const tiny = (x, y, s, fill, anchor = 'start', extra = '') =>
 const CHOMU = `data:image/png;base64,${readFileSync(join(root, 'assets/chomusuke.png')).toString('base64')}`;
 const CAT_H = 78, CAT_W = Math.round(CAT_H * 155 / 182);
 
+// solid blend of two #rrggbb colours (k = share of b), so held cells never let the green underneath show through
+const mix = (a, b, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
+
 /* ---------- shot 02: the year as a timeline ---------- */
 const calendarSvg = (t) => {
   const W = 880, H = 384, CELL = 11, GAP = 3, STEP = CELL + GAP;
@@ -163,7 +166,9 @@ const calendarSvg = (t) => {
     clock = h.t1; px = h.x;
   }
   const END = clock;
-  const BOOM = END + 0.12, T = Math.ceil(BOOM + 4.2), CUT = T - 0.6;
+  const BOOM = END + 0.12, T = Math.ceil(BOOM + 1.6);
+  // the cut plays once and holds its last frame (no restart, so no blank frames between loops); only the cat keeps breathing
+  const ONCE = '1 forwards';
   const p = (s) => `${Math.min(100, Math.max(0, (s / T) * 100)).toFixed(3)}%`;
   const footY = gy - 3;
   const at = (x, y = 0) => `translate(${(x - CAT_W / 2).toFixed(1)}px,${(footY - CAT_H + y).toFixed(1)}px)`;
@@ -176,21 +181,22 @@ const calendarSvg = (t) => {
     kf += `${p(mid)}{transform:${at((h.from + h.x) / 2, -h.lift)};animation-timing-function:ease-in}${p(h.t1)}{transform:${at(h.x)};animation-timing-function:ease-out}`;
     sq += `${p(h.t0 + 0.02)}{transform:scale(.92,1.1)}${p(mid)}{transform:rotate(-9deg) scale(.96,1.05)}${p(h.t1)}{transform:scale(1.2,.78)}${p(h.t1 + Math.min(0.09, h.dur * 0.3))}{transform:none}`;
   }
-  kf += `${p(CUT)}{transform:${at(px)}}${p(CUT + 0.02)},100%{transform:${at(x0)}}`;
+  kf += `100%{transform:${at(px)}}`;
   sq += `${p(BOOM)}{transform:none}${p(BOOM + 0.05)}{transform:scale(1.25,.75)}${p(BOOM + 0.22)},100%{transform:none}`;
 
   let ph = `0%,${p(START)}{transform:translateX(${x0}px)}`;
   for (const h of hops) ph += `${p(h.t1)}{transform:translateX(${h.x}px)}`;
-  ph += `${p(CUT)}{transform:translateX(${px}px)}${p(CUT + 0.02)},100%{transform:translateX(${x0}px)}`;
+  ph += `100%{transform:translateX(${px}px)}`;
 
-  let base = '', lit = '', tint = '', flashes = '', css = '';
+  // hold: after the hue cycle the grid stays lit in red, each cell as bright as its contribution level; the busy cells keep a slow glow
+  let base = '', lit = '', tint = '', hold = '', holdBusy = '', flashes = '', css = '';
   weeks.forEach((w, i) => {
     const offset = i === 0 ? 7 - w.contributionDays.length : 0;
     const x = gx + i * STEP;
     const L = lightAt[i];
-    css += `.c${i}{animation:k${i} ${T}s infinite}@keyframes k${i}{0%,${p(L - 0.01)}{opacity:0}${p(L + 0.03)}{opacity:1}${p(CUT)}{opacity:1}${p(CUT + 0.02)},100%{opacity:0}}`;
+    css += `.c${i}{animation:k${i} ${T}s ${ONCE}}@keyframes k${i}{0%,${p(L - 0.01)}{opacity:0}${p(L + 0.03)},100%{opacity:1}}`;
     if (totals[i] > 0) {
-      css += `.f${i}{animation:q${i} ${T}s infinite}@keyframes q${i}{0%,${p(L - 0.01)}{opacity:0}${p(L)}{opacity:.95}${p(L + 0.25)},100%{opacity:0}}`;
+      css += `.f${i}{animation:q${i} ${T}s ${ONCE}}@keyframes q${i}{0%,${p(L - 0.01)}{opacity:0}${p(L)}{opacity:.95}${p(L + 0.25)},100%{opacity:0}}`;
       flashes += `<rect class="f${i}" x="${x - 1}" y="${gy - 1}" width="${CELL + 2}" height="${gBottom - gy + 2}" fill="${t.flash}" opacity="0"/>`;
     }
     let g = '';
@@ -200,6 +206,9 @@ const calendarSvg = (t) => {
       if (d.contributionLevel !== 'NONE') g += `<rect x="${x}" y="${y}" width="${CELL}" height="${CELL}" rx="1.5" fill="${t.levels[d.contributionLevel]}"/>`;
       const a = {NONE: .2, FIRST_QUARTILE: .45, SECOND_QUARTILE: .65, THIRD_QUARTILE: .85, FOURTH_QUARTILE: 1}[d.contributionLevel];
       tint += `<rect x="${x}" y="${y}" width="${CELL}" height="${CELL}" rx="1.5" fill="#ff00ff" opacity="${a}"/>`;
+      const ha = {NONE: .34, FIRST_QUARTILE: .55, SECOND_QUARTILE: .72, THIRD_QUARTILE: .87, FOURTH_QUARTILE: 1}[d.contributionLevel];
+      hold += `<rect x="${x}" y="${y}" width="${CELL}" height="${CELL}" rx="1.5" fill="${mix(t.bg, RED, ha)}"/>`;
+      if (d.contributionLevel !== 'NONE') holdBusy += `<rect x="${x}" y="${y}" width="${CELL}" height="${CELL}" rx="1.5" fill="#ff8a8a" opacity="${(ha * .55).toFixed(2)}"/>`;
     });
     if (g) lit += `<g class="c${i}" opacity="0">${g}</g>`;
   });
@@ -227,20 +236,20 @@ const calendarSvg = (t) => {
     `<g class="cat ${cls}" ${extra}><g class="sq"><image href="${CHOMU}" width="${CAT_W}" height="${CAT_H}"/></g></g>`;
 
   css += `
-  .cat{animation:hop ${T}s infinite}@keyframes hop{${kf}}
-  .sq{transform-box:fill-box;transform-origin:50% 100%;animation:sq ${T}s infinite}@keyframes sq{${sq}}
-  .ph{animation:ph ${T}s infinite}@keyframes ph{${ph}}
-  .shake{animation:sh ${T}s steps(1) infinite}
+  .cat{animation:hop ${T}s ${ONCE}}@keyframes hop{${kf}}
+  .sq{transform-box:fill-box;transform-origin:50% 100%;animation:sq ${T}s ${ONCE},idle 2.4s ease-in-out ${T}s infinite}@keyframes sq{${sq}}@keyframes idle{0%,100%{transform:none}50%{transform:scale(1.025,.975)}}
+  .ph{animation:ph ${T}s ${ONCE}}@keyframes ph{${ph}}
+  .shake{animation:sh ${T}s steps(1) ${ONCE}}
   @keyframes sh{0%,${p(BOOM)}{transform:none}${p(BOOM + .04)}{transform:translate(6px,-4px)}${p(BOOM + .08)}{transform:translate(-5px,3px)}${p(BOOM + .12)}{transform:translate(3px,2px)}${p(BOOM + .16)}{transform:translate(-2px,-1px)}${p(BOOM + .22)},100%{transform:none}}
-  .wf{animation:wf ${T}s steps(1) infinite}@keyframes wf{0%,${p(BOOM)}{opacity:0}${p(BOOM + .001)}{opacity:1}${p(BOOM + .067)},100%{opacity:0}}
-  .rf{animation:rf ${T}s steps(1) infinite}@keyframes rf{0%,${p(BOOM + .067)}{opacity:0}${p(BOOM + .068)}{opacity:1}${p(BOOM + .134)},100%{opacity:0}}
-  .tint{animation:tn ${T}s infinite}@keyframes tn{0%,${p(BOOM + .13)}{opacity:0}${p(BOOM + .14)}{opacity:.9}${p(BOOM + 1.1)}{opacity:.9}${p(BOOM + 1.5)},100%{opacity:0}}
-  .ring{transform-box:fill-box;transform-origin:center;animation:rg ${T}s infinite}
+  .wf{animation:wf ${T}s steps(1) ${ONCE}}@keyframes wf{0%,${p(BOOM)}{opacity:0}${p(BOOM + .001)}{opacity:1}${p(BOOM + .067)},100%{opacity:0}}
+  .rf{animation:rf ${T}s steps(1) ${ONCE}}@keyframes rf{0%,${p(BOOM + .067)}{opacity:0}${p(BOOM + .068)}{opacity:1}${p(BOOM + .134)},100%{opacity:0}}
+  .tint{animation:tn ${T}s ${ONCE}}@keyframes tn{0%,${p(BOOM + .13)}{opacity:0}${p(BOOM + .14)}{opacity:.9}${p(BOOM + 1.1)}{opacity:.9}${p(BOOM + 1.5)},100%{opacity:0}}
+  .hold{animation:hd ${T}s ${ONCE}}@keyframes hd{0%,${p(BOOM + 1.1)}{opacity:0}${p(BOOM + 1.5)},100%{opacity:1}}
+  .busy{animation:gl 2.4s ease-in-out ${T}s infinite}@keyframes gl{0%,100%{opacity:0}50%{opacity:1}}
+  .ring{transform-box:fill-box;transform-origin:center;animation:rg ${T}s ${ONCE}}
   @keyframes rg{0%,${p(BOOM)}{transform:scale(.05);opacity:0}${p(BOOM + .01)}{transform:scale(.08);opacity:1;animation-timing-function:cubic-bezier(.1,.9,.2,1)}${p(BOOM + 1)}{transform:scale(1);opacity:0}100%{opacity:0}}
-  .rays{animation:ry ${T}s steps(1) infinite}@keyframes ry{0%,${p(BOOM)}{opacity:0}${p(BOOM + .01)}{opacity:1}${p(BOOM + .3)},100%{opacity:0}}
-  .cut{animation:ct ${T}s steps(1) infinite}@keyframes ct{0%,${p(CUT)}{opacity:0}${p(CUT + .01)}{opacity:1}${p(T - .1)},100%{opacity:0}}
-  .blink{animation:bl 1s steps(1) infinite}@keyframes bl{50%{opacity:0}}
-  @media (prefers-reduced-motion:reduce){*{animation:none!important}g[class^=c]{opacity:1}.tint,.cut,.wf,.rf,.rays,.ring{opacity:0}}`;
+  .rays{animation:ry ${T}s steps(1) ${ONCE}}@keyframes ry{0%,${p(BOOM)}{opacity:0}${p(BOOM + .01)}{opacity:1}${p(BOOM + .3)},100%{opacity:0}}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important}g[class^=c],.hold{opacity:1}.tint,.wf,.rf,.rays,.ring{opacity:0}}`;
 
   const range = `${weeks[0].contributionDays[0].date.replace(/-/g, '.')} → ${today.replace(/-/g, '.')}`;
   const totalStr = num(yearTotal);
@@ -254,6 +263,7 @@ ${tiny(40, 47, 'shot 02', RED)}${tiny(124, 47, 'a year of commits, cut on the be
 ${tiny(W - 40, 47, range, t.dim, 'end')}
 <g>${base}</g><g>${lit}</g>
 <g class="tint" opacity="0" filter="url(#hue)">${tint}</g>
+<g class="hold" opacity="0">${hold}<g class="busy" opacity="0">${holdBusy}</g></g>
 <g>${flashes}</g>
 ${ruler}
 <g class="ph"><line x1="0" x2="0" y1="${footY - CAT_H - 10}" y2="${gBottom + 4}" stroke="${RED}" stroke-width="1.5"/></g>
@@ -266,24 +276,29 @@ ${tiny(W - 56 - totalStr.length * 26, H - 36, 'past year', t.dim, 'end')}
 </g>
 <rect class="wf" width="${W}" height="${H}" rx="6" fill="${t.flash}" opacity="0"/>
 <rect class="rf" width="${W}" height="${H}" rx="6" fill="${RED}" opacity="0"/>
-<g class="cut" opacity="0"><rect width="${W}" height="${H}" rx="6" fill="${t.bg}"/>${tiny(40, 47, 'shot 02', RED)}<rect class="blink" x="124" y="38" width="7" height="11" fill="${t.ink}"/></g>
 </svg>`;
 };
 
 /* ---------- end card: the signature on the left, the credits on the right ---------- */
 const creditsSvg = (t) => {
   const W = 880, H = 340;
+  // one role per row; a row too long for the column wraps onto a second line under itself
   const rows = [
-    ['code', 'JAVASCRIPT  RUST  C#  C++  POWERSHELL'],
-    ['runs on', 'NODE  TAURI  WEBVIEW2'],
-    ['edit', 'AFTER EFFECTS  PREMIERE  REMOTION'],
-    ['showing', 'MEGULIT'],
+    ['code', ['C++  RUST  C#  PYTHON  SQL']],
+    ['low-level', ['WIN32 HOOKS  DIRECT2D', 'DIRECTCOMPOSITION  IL2CPP']],
+    ['ships on', ['TAURI  LLAMA.CPP', 'CLOUDFLARE WORKERS  SQLITE']],
+    ['edit', ['AFTER EFFECTS  BLENDER  PREMIERE']],
+    ['showing', ['MEGULIT']],
   ];
-  const cx = 452;
-  const body = rows.map(([role, names], i) => {
-    const y = 120 + i * 44;
-    return tiny(cx - 22, y, role, t.dim, 'end') +
-      `<text x="${cx}" y="${y + 1}" font-family="CZ,serif" font-weight="700" font-size="14.5" letter-spacing="1.4" fill="${i === 3 ? RED : t.ink}">${esc(names)}</text>`;
+  const cx = 470, LINE = 21, ROW = 35;
+  const span = rows.reduce((h, [, lines], i) => h + (lines.length - 1) * LINE + (i ? ROW : 0), 0);
+  let y = Math.round(177 + 5 - span / 2);
+  const body = rows.map(([role, lines], i) => {
+    if (i) y += ROW;
+    const out = tiny(cx - 22, y, role, t.dim, 'end') + lines.map((names, k) =>
+      `<text x="${cx}" y="${y + 1 + k * LINE}" font-family="CZ,serif" font-weight="700" font-size="14.5" letter-spacing="1.4" fill="${i === rows.length - 1 ? RED : t.ink}">${esc(names)}</text>`).join('');
+    y += (lines.length - 1) * LINE;
+    return out;
   }).join('');
   // the name: a still of the 3D chrome render (assets/ilynthn-chrome-*.png, red rule included), fading in;
   // name and tagline sit centred in the left column, on the middle of the divider (y 177)
@@ -291,14 +306,14 @@ const creditsSvg = (t) => {
   const nw = 260, nh = Math.round(nw * png.readUInt32BE(20) / png.readUInt32BE(16));
   const top = Math.round(177 - (nh + 30) / 2);
   const name = `<image x="58" y="${top}" width="${nw}" height="${nh}" href="data:image/png;base64,${png.toString('base64')}" opacity="0"><animate attributeName="opacity" values="0;1" dur=".7s" begin=".1s" fill="freeze"/></image>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="End card. ILYNTHN. Code: JavaScript, Rust, C#, C++, PowerShell. Runs on Node, Tauri, WebView2. Edit: After Effects, Premiere, Remotion, as meguminily. Showing: MeguLit">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="End card. ILYNTHN. Code: C++, Rust, C#, Python, SQL. Low-level: Win32 hooks, Direct2D, DirectComposition, IL2CPP. Ships on: Tauri, llama.cpp, Cloudflare Workers, SQLite. Edit: After Effects, Blender, Premiere, as meguminily. Showing: MeguLit">
 <style>text{white-space:pre}${FONTS.cz}${FONTS.mono}.blink{animation:bl 1.1s steps(1) infinite}@keyframes bl{50%{opacity:0}}@media (prefers-reduced-motion:reduce){.blink{animation:none}}</style>
 <rect width="${W}" height="${H}" rx="6" fill="${t.bg}"/>
 ${frame(W, H, t)}
 ${tiny(40, 47, 'end card', RED)}
 ${name}
 ${tiny(188, top + nh + 26, 'edits as meguminily', t.dim, 'middle')}
-<line x1="340" x2="340" y1="92" y2="262" stroke="${t.faint}" stroke-dasharray="3 4"/>
+<line x1="340" x2="340" y1="74" y2="280" stroke="${t.faint}" stroke-dasharray="3 4"/>
 ${body}
 ${tiny(40, H - 36, 'thanks for watching', t.dim)}
 <text x="${W - 58}" y="${H - 32}" text-anchor="end" font-family="CZ,serif" font-weight="700" font-size="22" letter-spacing="6" fill="${t.ink}">FIN</text>
