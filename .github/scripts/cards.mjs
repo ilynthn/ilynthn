@@ -26,17 +26,19 @@ const gql = async (query, variables) => {
 };
 
 /* ---------- data ---------- */
-const head = await gql(`query($l:String!){user(login:$l){createdAt contributionsCollection{contributionYears
+const head = await gql(`query($l:String!){user(login:$l){createdAt contributionsCollection{contributionYears restrictedContributionsCount
   contributionCalendar{totalContributions weeks{contributionDays{date contributionCount contributionLevel}}}}}}`, {l: login});
 const user = head.user;
 const cal = user.contributionsCollection.contributionCalendar;
 const years = user.contributionsCollection.contributionYears;
 
 const allDays = new Map();
+let restrictedAllTime = 0;
 for (const y of years) {
-  const d = await gql(`query($l:String!,$f:DateTime!,$t:DateTime!){user(login:$l){contributionsCollection(from:$f,to:$t){
+  const d = await gql(`query($l:String!,$f:DateTime!,$t:DateTime!){user(login:$l){contributionsCollection(from:$f,to:$t){restrictedContributionsCount
     contributionCalendar{weeks{contributionDays{date contributionCount}}}}}}`,
   {l: login, f: `${y}-01-01T00:00:00Z`, t: `${y}-12-31T23:59:59Z`});
+  restrictedAllTime += d.user.contributionsCollection.restrictedContributionsCount;
   for (const w of d.user.contributionsCollection.contributionCalendar.weeks)
     for (const day of w.contributionDays) allDays.set(day.date, day.contributionCount);
 }
@@ -53,7 +55,9 @@ for (let i = dates.length - 1; i >= 0; i--) {
   else if (i === dates.length - 1) continue; // today may still be empty
   else break;
 }
-const allTime = dates.reduce((s, d) => s + allDays.get(d), 0);
+// private contributions are only visible as counts to a GITHUB_TOKEN; add them so the totals match the profile
+const yearTotal = cal.totalContributions + user.contributionsCollection.restrictedContributionsCount;
+const allTime = dates.reduce((s, d) => s + allDays.get(d), 0) + restrictedAllTime;
 
 /* ---------- shared look ---------- */
 const font = (name, file, style = 'normal') =>
@@ -228,7 +232,7 @@ const calendarSvg = (t) => {
   @media (prefers-reduced-motion:reduce){*{animation:none!important}g[class^=c]{opacity:1}.tint,.word,.cut,.wf,.rf,.rays,.ring{opacity:0}}`;
 
   const range = `${weeks[0].contributionDays[0].date.replace(/-/g, '.')} → ${today.replace(/-/g, '.')}`;
-  const totalStr = num(cal.totalContributions);
+  const totalStr = num(yearTotal);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" data-t="${T}" data-boom="${BOOM.toFixed(2)}" role="img" aria-label="${totalStr} contributions in the last year; chomusuke hops along the calendar">
 <style>text{white-space:pre}${FONTS.it}${FONTS.mono}${FONTS.jp}${css}</style>
 <defs><filter id="hue" color-interpolation-filters="sRGB"><feColorMatrix type="hueRotate" values="0"><animate attributeName="values" values="${hueSteps}" dur="1.1s" calcMode="discrete" repeatCount="indefinite"/></feColorMatrix></filter>
@@ -293,4 +297,4 @@ for (const [name, t] of Object.entries(THEMES)) {
   writeFileSync(join(out, `timeline-${name}.svg`), calendarSvg(t));
   writeFileSync(join(out, `credits-${name}.svg`), creditsSvg(t));
 }
-console.log(`ok: ${cal.totalContributions} this year, streak ${current}/${longest}, all time ${allTime} -> ${out}`);
+console.log(`ok: ${yearTotal} past year, streak ${current}/${longest}, all time ${allTime} -> ${out}`);
