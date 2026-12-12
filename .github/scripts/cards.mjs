@@ -7,7 +7,7 @@
 import {readFileSync, writeFileSync, mkdirSync} from 'node:fs';
 import {join, dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {markSvg} from './name-mark.mjs';
+import {markBox, markSvg} from './name-mark.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..');
@@ -286,8 +286,10 @@ const creditsSvg = (t) => {
     return tiny(cx - 22, y, role, t.dim, 'end') +
       `<text x="${cx}" y="${y + 1}" font-family="CZ,serif" font-weight="700" font-size="14.5" letter-spacing="1.4" fill="${i === 3 ? RED : t.ink}">${esc(names)}</text>`;
   }).join('');
-  // the wordmark grows in stroke order when the card loads, then a highlight runs along its lines
-  const name = markSvg({variant: 'v4', theme: t.bg === '#f4f4f2' ? 'light' : 'dark', uid: 'nm', width: 294, x: 36, y: 80, line: .9});
+  // the emblem grows blade by blade when the card loads, then a sheen sweeps across it;
+  // it sits centred over the rule, as wide as fits between the label and the rule
+  const mb = markBox('v4'), nw = Math.min(294, 136 * mb.w / mb.h);
+  const name = markSvg({variant: 'v4', theme: t.bg === '#f4f4f2' ? 'light' : 'dark', uid: 'nm', width: nw, x: Math.round(188 - nw / 2), y: Math.round(202 - nw * mb.h / mb.w)});
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="End card. 魚魚棟 (ilynthn). Code: JavaScript, Rust, C#, C++, PowerShell. Runs on Node, Tauri, WebView2. Edit: After Effects, Premiere, Remotion, as meguminily. Showing: MeguLit">
 <style>text{white-space:pre}${FONTS.cz}${FONTS.mono}.blink{animation:bl 1.1s steps(1) infinite}@keyframes bl{50%{opacity:0}}@media (prefers-reduced-motion:reduce){.blink{animation:none}}</style>
 <rect width="${W}" height="${H}" rx="6" fill="${t.bg}"/>
