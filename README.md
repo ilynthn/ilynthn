@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/shot01-banner.webp" width="100%" alt="ILYNTHN in 3D chrome swings in to face the camera and a light sweeps across it; then the AMV endless everything plays">
+  <img src="assets/shot01-banner.webp" width="100%" alt="NTHN in 3D chrome: a light sweeps across the blades and three star glints flash; then the AMV endless everything plays">
 </p>
 
 <p align="center">
@@ -24,7 +24,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ilynthn/ilynthn/output/credits-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/ilynthn/ilynthn/output/credits-light.svg">
-    <img src="https://raw.githubusercontent.com/ilynthn/ilynthn/output/credits-dark.svg" width="100%" alt="End card. ILYNTHN, edits as meguminily. Code: C++, Rust, C#, Python, SQL. Low-level: Win32 hooks, Direct2D, DirectComposition, IL2CPP. Ships on: Tauri, llama.cpp, Cloudflare Workers, SQLite. Edit: After Effects, Blender, Premiere. Showing: MeguLit">
+    <img src="https://raw.githubusercontent.com/ilynthn/ilynthn/output/credits-dark.svg" width="100%" alt="End card. NTHN in chrome, edits as meguminily. Code: C++, Rust, C#, Python, SQL. Low-level: Win32 hooks, Direct2D, DirectComposition, IL2CPP. Ships on: Tauri, llama.cpp, Cloudflare Workers, SQLite. Edit: After Effects, Blender, Premiere. Showing: MeguLit">
   </picture>
 </p>
 

@@ -300,13 +300,13 @@ const creditsSvg = (t) => {
     y += (lines.length - 1) * LINE;
     return out;
   }).join('');
-  // the name: a still of the 3D chrome render (assets/ilynthn-chrome-*.png, red rule included), fading in;
+  // the name: a still of the NTHN chrome render (assets/nthn-chrome-*.png, from .github/scripts/nthn), fading in;
   // name and tagline sit centred in the left column, on the middle of the divider (y 177)
-  const png = readFileSync(join(root, 'assets', `ilynthn-chrome-${t.bg === '#f4f4f2' ? 'light' : 'dark'}.png`));
+  const png = readFileSync(join(root, 'assets', `nthn-chrome-${t.bg === '#f4f4f2' ? 'light' : 'dark'}.png`));
   const nw = 260, nh = Math.round(nw * png.readUInt32BE(20) / png.readUInt32BE(16));
   const top = Math.round(177 - (nh + 30) / 2);
   const name = `<image x="58" y="${top}" width="${nw}" height="${nh}" href="data:image/png;base64,${png.toString('base64')}" opacity="0"><animate attributeName="opacity" values="0;1" dur=".7s" begin=".1s" fill="freeze"/></image>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="End card. ILYNTHN. Code: C++, Rust, C#, Python, SQL. Low-level: Win32 hooks, Direct2D, DirectComposition, IL2CPP. Ships on: Tauri, llama.cpp, Cloudflare Workers, SQLite. Edit: After Effects, Blender, Premiere, as meguminily. Showing: MeguLit">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="End card. NTHN, in chrome. Code: C++, Rust, C#, Python, SQL. Low-level: Win32 hooks, Direct2D, DirectComposition, IL2CPP. Ships on: Tauri, llama.cpp, Cloudflare Workers, SQLite. Edit: After Effects, Blender, Premiere, as meguminily. Showing: MeguLit">
 <style>text{white-space:pre}${FONTS.cz}${FONTS.mono}.blink{animation:bl 1.1s steps(1) infinite}@keyframes bl{50%{opacity:0}}@media (prefers-reduced-motion:reduce){.blink{animation:none}}</style>
 <rect width="${W}" height="${H}" rx="6" fill="${t.bg}"/>
 ${frame(W, H, t)}
