@@ -288,15 +288,14 @@ const creditsSvg = (t) => {
     ['low-level', ['WIN32 HOOKS  DIRECT2D', 'DIRECTCOMPOSITION  IL2CPP']],
     ['ships on', ['TAURI  LLAMA.CPP', 'CLOUDFLARE WORKERS  SQLITE']],
     ['edit', ['AFTER EFFECTS  BLENDER  PREMIERE']],
-    ['showing', ['MEGULIT']],
   ];
   const cx = 470, LINE = 21, ROW = 35;
   const span = rows.reduce((h, [, lines], i) => h + (lines.length - 1) * LINE + (i ? ROW : 0), 0);
   let y = Math.round(177 + 5 - span / 2);
   const body = rows.map(([role, lines], i) => {
     if (i) y += ROW;
-    const out = tiny(cx - 22, y, role, t.dim, 'end') + lines.map((names, k) =>
-      `<text x="${cx}" y="${y + 1 + k * LINE}" font-family="CZ,serif" font-weight="700" font-size="14.5" letter-spacing="1.4" fill="${i === rows.length - 1 ? RED : t.ink}">${esc(names)}</text>`).join('');
+    const out = `<text x="${cx - 22}" y="${y}" font-family="PM,ui-monospace,monospace" font-size="11" fill="${t.dim}" text-anchor="end">${esc(role)}</text>` + lines.map((names, k) =>
+      `<text x="${cx}" y="${y + 1 + k * LINE}" font-family="CZ,serif" font-weight="700" font-size="14.5" letter-spacing="1.4" fill="${t.ink}">${esc(names)}</text>`).join('');
     y += (lines.length - 1) * LINE;
     return out;
   }).join('');
@@ -306,18 +305,13 @@ const creditsSvg = (t) => {
   const nw = 260, nh = Math.round(nw * png.readUInt32BE(20) / png.readUInt32BE(16));
   const top = Math.round(177 - (nh + 30) / 2);
   const name = `<image x="58" y="${top}" width="${nw}" height="${nh}" href="data:image/png;base64,${png.toString('base64')}" opacity="0"><animate attributeName="opacity" values="0;1" dur=".7s" begin=".1s" fill="freeze"/></image>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="End card. NTHN, in chrome. Code: C++, Rust, C#, Python, SQL. Low-level: Win32 hooks, Direct2D, DirectComposition, IL2CPP. Ships on: Tauri, llama.cpp, Cloudflare Workers, SQLite. Edit: After Effects, Blender, Premiere, as meguminily. Showing: MeguLit">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="End card. NTHN, in chrome. Code: C++, Rust, C#, Python, SQL. Low-level: Win32 hooks, Direct2D, DirectComposition, IL2CPP. Ships on: Tauri, llama.cpp, Cloudflare Workers, SQLite. Edit: After Effects, Blender, Premiere, as meguminily">
 <style>text{white-space:pre}${FONTS.cz}${FONTS.mono}.blink{animation:bl 1.1s steps(1) infinite}@keyframes bl{50%{opacity:0}}@media (prefers-reduced-motion:reduce){.blink{animation:none}}</style>
 <rect width="${W}" height="${H}" rx="6" fill="${t.bg}"/>
-${frame(W, H, t)}
-${tiny(40, 47, 'end card', RED)}
 ${name}
-${tiny(188, top + nh + 26, 'edits as meguminily', t.dim, 'middle')}
-<line x1="340" x2="340" y1="74" y2="280" stroke="${t.faint}" stroke-dasharray="3 4"/>
+<text x="188" y="${top + nh + 26}" font-family="PM,ui-monospace,monospace" font-size="11" fill="${t.dim}" text-anchor="middle">edits as meguminily</text>
+<line x1="340" x2="340" y1="96" y2="258" stroke="${t.faint}"/>
 ${body}
-${tiny(40, H - 36, 'thanks for watching', t.dim)}
-<text x="${W - 58}" y="${H - 32}" text-anchor="end" font-family="CZ,serif" font-weight="700" font-size="22" letter-spacing="6" fill="${t.ink}">FIN</text>
-<rect class="blink" x="${W - 50}" y="${H - 52}" width="9" height="20" fill="${RED}"/>
 </svg>`;
 };
 
@@ -342,9 +336,8 @@ const chipSvg = (label, icon, t) => {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}">
 <style>text{white-space:pre}${FONTS.mono}</style>
 <rect x=".5" y=".5" width="${W - 1}" height="${H - 1}" rx="6" fill="${t.bg}" stroke="${t.faint}"/>
-<rect x="0" y="14" width="3" height="20" fill="${RED}"/>
 <g transform="translate(20 14) scale(.8333)"><path d="${d}" ${paint}/></g>
-${tiny(54, 29, label, t.ink)}
+<text x="54" y="29" font-family="PM,ui-monospace,monospace" font-size="12" letter-spacing=".5" fill="${t.ink}">${esc(label)}</text>
 </svg>`;
 };
 mkdirSync(out, {recursive: true});
