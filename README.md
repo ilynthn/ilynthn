@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/shot01-banner.webp" width="100%" alt="NTHN in 3D chrome: a light sweeps across the blades and three star glints flash; then the AMV endless everything plays">
+  <img src="assets/amv-endless-everything.webp" width="100%" alt="endless everything, an AMV by meguminily">
 </p>
 
 <p align="center">
